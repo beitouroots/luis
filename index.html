@@ -21,6 +21,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
 #tools{position:absolute;top:16%;right:4px;display:grid;grid-auto-flow:column}
+#tools button[hidden],#tip[hidden]{display:none!important}
+#room:has(.sheet:not([hidden])) #tools{right:auto;left:4px;top:24.5%}
+#tip{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;line-height:1.3;margin:10px 0 0!important}
+#tip svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--claret);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #tools button{width:44px;height:44px;background:none;display:grid;place-items:center}
 #tools svg{width:24px;height:24px;fill:none;stroke:var(--blush);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sheet{position:absolute;inset:0 0 0 auto;width:54%;background:var(--blush);color:var(--deep);padding:14px 24px;border-radius:26px 0 0 26px;overflow:auto;display:flex;flex-direction:column;justify-content:safe center;font-size:15px}
@@ -43,6 +47,7 @@ dt{font-size:14px}dd{margin:0;font-weight:900;font-size:26px;font-variant-numeri
 <canvas id="c" role="application" aria-label="Wine bar with four taps. Hold A, S, D or F to pour red, white, rosé or bubbly."></canvas>
 <div id="tools">
 <button id="mute" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
+<button id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path id="corners" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 </div>
 <section class="sheet" id="start">
@@ -53,6 +58,7 @@ dt{font-size:14px}dd{margin:0;font-weight:900;font-size:26px;font-variant-numeri
 <li><svg viewBox="0 0 26 26"><path d="M13 2.500c4 5.500 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7.500 7-13z" fill="#a3123f"/></svg><span>Four spills or walkouts and the shift is over.</span></li>
 </ul>
 <button class="go" id="play">Open the bar</button>
+<p id="tip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg><span>For full screen, tap <b>Share</b>, then <b>Add to Home Screen</b>.</span></p>
 <p class="for">Made for Vanessa</p>
 </section>
 <section class="sheet" id="paused" hidden>
@@ -305,6 +311,17 @@ $('resume').onclick=()=>{audio();mode='play';$('paused').hidden=true;$('pause').
 const showSound=()=>{$('waves').style.display=sound?'':'none';$('mute').setAttribute('aria-pressed',sound)};
 $('mute').onclick=()=>{sound=!sound;showSound();try{localStorage.setItem('luis-sound',sound?'on':'off')}catch(e){}};showSound();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hold()});addEventListener('blur',hold);
+
+/* ---------- full screen ---------- */
+// iPhone Safari has no page full screen, so it gets the Home Screen tip instead of a button.
+const root=document.documentElement,goFull=root.requestFullscreen||root.webkitRequestFullscreen,endFull=document.exitFullscreen||document.webkitExitFullscreen;
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const installed=navigator.standalone===true||matchMedia('(display-mode:standalone)').matches,iphone=/iPhone|iPod/.test(navigator.userAgent);
+$('full').hidden=installed||iphone||!goFull||!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+$('tip').hidden=!iphone||installed||self!==top;
+$('full').onclick=async()=>{try{if(isFull())await endFull.call(document);else{await goFull.call(root);await screen.orientation?.lock?.('landscape')}}catch(e){}$('full').blur()};
+const showFull=()=>{const f=isFull();$('full').setAttribute('aria-label',f?'Exit full screen':'Full screen');$('corners').setAttribute('d',f?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');size()};
+for(const t of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(t,showFull);
 
 /* ---------- go ---------- */
 reset();for(const [i,f] of [[1,2]])Object.assign(slots[i],{st:'in',t:.29,who:FOLK[f],aim:WINES[i].aim,fill:WINES[i].aim,pat:1,left:1});
