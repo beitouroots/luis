@@ -96,8 +96,8 @@ dt{font-size:14px}dd{margin:0;font-weight:900;font-size:26px;font-variant-numeri
 </section>
 </main>
 <script>
-// Leaderboard address. Empty = leaderboard hidden. The key is a public web key: the database rules do the guarding.
-const DB={project:'luis-wine-bar',key:'AIzaSyC3NhXY2NJe0pB-TBLGqBg9SFhXKKt-HPs'};
+// Leaderboard database. Empty = leaderboard hidden. No key needed: firestore.rules decides what anyone can read or save.
+const DB={project:'luis-wine-bar'};
 const RUDE=/^(ASS|FUK|FUC|FCK|FUX|KKK|CUM|TIT|FAG|NIG|NGR|SEX|DIK|DIC|COK|CNT|KUN|SUK|KYS|WTF|A55|JAP|SLT|HOE|VAG|JIZ|NAZ|H8U)$/;
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),H=430,C=146,G=330,TAU=Math.PI*2;
 const keys=matchMedia('(hover:hover)').matches;
@@ -454,7 +454,7 @@ function front(){const on=playedToday();$('tonight').textContent=on?'tonight: $'
  const dare=link&&!(link.d&&link.d===slo()&&on);$('dare').hidden=!dare;if(dare){$('dare').textContent=link.by+' made $'+link.s.toFixed(2)+'. Same guests, your turn.';$('tonight').textContent='beat '+link.by}}
 function goTonight(tg,rv){dayPlayed=slo();begin('day',dayNum(dayPlayed),tg,rv);saveDay(false)}
 $('tonight').onclick=()=>{if(link&&!$('dare').hidden){if(link.d===slo())goTonight(link.s,link.by);else begin('vs',link.seed,link.s,link.by);return}
- if(!playedToday())return goTonight();if(DB.key)showBoard('d');else{$('dare').hidden=false;$('dare').textContent='You’ve worked tonight. New guests at midnight in San Luis Obispo.'}};
+ if(!playedToday())return goTonight();if(DB.project)showBoard('d');else{$('dare').hidden=false;$('dare').textContent='You’ve worked tonight. New guests at midnight in San Luis Obispo.'}};
 $('play').onclick=()=>begin('free',free());$('again').onclick=()=>target&&kind!=='day'?begin('vs',seed,target,rival):begin('free',free());
 $('home').onclick=()=>{mode='idle';link=null;kind='free';reset();idle();backdrop();open_('start')};
 // challenge link: by, score in cents, and either the date or the seed
@@ -477,18 +477,18 @@ $('rename').onclick=()=>askName('board');
 let pid=load('luis-id');if(!/^[a-z0-9]{20}$/.test(pid||'')){pid=[...crypto.getRandomValues(new Uint8Array(20))].map(n=>'abcdefghijklmnopqrstuvwxyz0123456789'[n%36]).join('');store('luis-id',pid)}
 const api='https://firestore.googleapis.com/v1/projects/'+DB.project+'/databases/(default)/documents',boardId=k=>k==='d'?'d-'+slo():'w-'+monday(slo());
 let tab='w',sent={};
-async function put(id,cents){if(!DB.key||!me||cents<=0||(sent[id]||0)>=cents)return;
+async function put(id,cents){if(!DB.project||!me||cents<=0||(sent[id]||0)>=cents)return;
  const name='projects/'+DB.project+'/databases/(default)/documents/boards/'+id+'/scores/'+pid;
- try{const q=await fetch(api+':commit?key='+DB.key,{method:'POST',body:JSON.stringify({writes:[{update:{name,fields:{name:{stringValue:me},score:{integerValue:String(cents)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]})});if(q.ok||q.status===403)sent[id]=cents}catch(e){}}
+ try{const q=await fetch(api+':commit',{method:'POST',body:JSON.stringify({writes:[{update:{name,fields:{name:{stringValue:me},score:{integerValue:String(cents)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]})});if(q.ok||q.status===403)sent[id]=cents}catch(e){}}
 let pending=null;function submit(){if(mode==='over'){pending={c:Math.round(tips*100),w:'w-'+monday(kind==='day'?dayPlayed:slo()),d:kind==='day'?'d-'+dayPlayed:''}}if(!pending||!me)return Promise.resolve();const q=pending;pending=null;return waitPut=Promise.all([put(q.w,q.c),q.d&&put(q.d,q.c)])}
 let waitPut=Promise.resolve();
 async function showBoard(k){tab=k;if(cur!=='board')boardBack=cur;open_('board');$('tabw').setAttribute('aria-pressed',k==='w');$('tabd').setAttribute('aria-pressed',k==='d');$('ranks').textContent='';$('note').textContent='Pulling the numbers...';
- try{await waitPut;const q=await fetch(api+'/boards/'+boardId(k)+':runQuery?key='+DB.key,{method:'POST',body:JSON.stringify({structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:10}})});if(!q.ok)throw 0;const rows=(await q.json()).filter(z=>z.document);if(tab!==k)return;
+ try{await waitPut;const q=await fetch(api+'/boards/'+boardId(k)+':runQuery',{method:'POST',body:JSON.stringify({structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:10}})});if(!q.ok)throw 0;const rows=(await q.json()).filter(z=>z.document);if(tab!==k)return;
   $('ranks').replaceChildren(...rows.map((z,i)=>{const f=z.document.fields,li=document.createElement('li');for(const t of [String(i+1).padStart(2,' '),f.name.stringValue,'$'+(f.score.integerValue/100).toFixed(2)]){const e=document.createElement('span');e.textContent=t;li.append(e)}if(z.document.name.endsWith('/'+pid))li.className='me';return li}));
   $('note').textContent=rows.length?(k==='w'?'New week starts Monday.':'New guests at midnight in San Luis Obispo.'):'No pours yet. Be the first.'}
  catch(e){if(tab===k)$('note').textContent='Can’t reach the leaderboard. Your score is safe on this phone.'}}
 let boardBack='start';$('tabw').onclick=()=>showBoard('w');$('tabd').onclick=()=>showBoard('d');$('shut').onclick=()=>open_(boardBack);
-for(const i of ['lb1','lb2']){$(i).hidden=!DB.key;$(i).onclick=()=>showBoard(i==='lb2'&&kind==='day'?'d':'w')}
+for(const i of ['lb1','lb2']){$(i).hidden=!DB.project;$(i).onclick=()=>showBoard(i==='lb2'&&kind==='day'?'d':'w')}
 
 /* ---------- go ---------- */
 function idle(){for(const [i,f] of [[1,2]])Object.assign(slots[i],{st:'in',t:.29,who:FOLK[f],aim:WINES[i].aim,fill:WINES[i].aim,pat:1,left:1})}
